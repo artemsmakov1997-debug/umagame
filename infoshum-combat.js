@@ -353,14 +353,16 @@ function stepFree(g,dt,paw=null){
   if(f.phase==='aim'){if(f.timer<=0){f.phase='dive';f.rammed=false;if(f.seq<2){f.timer=FREE.ghostDash;f.ghosts[f.seq].state='dive';}else{f.timer=FREE.ghostDive;f.dive.x0=f.x;f.dive.y0=f.y;}}}
   else if(f.seq<2){const gh=f.ghosts[f.seq];gh.k=ghostEase(k);hit(ghostBox(ghostPos(gh,gh.k)));if(f.timer<=0){gh.state='gone';f.seq++;aimGhost(g,f);}}
   else{const e=k*k;f.x=f.dive.x0+(f.dive.x-f.dive.x0)*e;f.y=f.dive.y0+(f.dive.y1-f.dive.y0)*e;hit(ramBox(f));
-   // He lands where she stood; Yuri lassoes him right there.
-   if(f.timer<=0){f.x=f.dive.x;f.y=f.dive.y1;f.flash=.15;g.emit('boltImpact',{x:f.x,y:f.gy,kind:'crash'});f.from={x:f.x,y:f.y};f.tx=f.x;f.ty=f.gy-34;f.mode='pulled';f.timer=FREE.pull;f.yuri=true;g.emit('yuriHold',{x:f.tx,y:f.gy-40,last:b.hp<=HIT_DAMAGE});}}}
+   // Show the actual ground impact before Yuri arrives. All grounded poses keep this landing point.
+   if(f.timer<=0){f.x=f.dive.x;f.y=f.dive.y1;f.flash=.15;f.mode='crash';f.timer=FREE.crash;f.crashYuri=true;f.yuri=false;g.emit('boltImpact',{x:f.x,y:f.gy,kind:'crash'});}}}
  else if(f.mode==='pulled'){b.state='recover';glide(FREE.pull);if(f.timer<=0){f.x=f.tx;f.ghosts=null;f.mode='dizzy';f.timer=FREE.dizzyYuri;g.emit('infoshumWeak',{x:f.x,y:f.gy-40});}}
  else if(f.mode==='ramPrep'){b.state='windup';glide(FREE.ramPrep);if(f.timer<=0){f.x=f.tx;f.y=f.ty;f.mode='ram';g.emit('bossCast',{boss:'infoshum',ability:'ram',x:f.x,y:f.y});}}
  else if(f.mode==='ram'){b.state='casting';f.x+=f.dir*FREE.ramSpeed*dt;
   if(!f.rammed&&p.inv<=0&&p.dash===0&&overlap(p,ramBox(f))){g.hurt(false,f.x);f.rammed=true;}
-  if(f.dir>0?f.x>=f.ex:f.x<=f.ex){f.x=f.ex;if(f.rammed){f.mode='bounce';f.timer=FREE.bounce;}else{f.mode='crash';f.timer=FREE.crash;f.flash=.15;g.emit('boltImpact',{x:f.x,y:f.gy,kind:'crash'});}}}
- else if(f.mode==='crash'){b.state='recover';f.y=f.gy-34;if(f.timer<=0){f.mode='dizzy';f.yuri=b.hp<=HIT_DAMAGE;f.timer=f.yuri?FREE.dizzyYuri:FREE.dizzy;g.emit('infoshumWeak',{x:f.x,y:f.gy-40});if(f.yuri)g.emit('yuriHold',{x:f.x,y:f.gy-40,last:true});}}
+  if(f.dir>0?f.x>=f.ex:f.x<=f.ex){f.x=f.ex;if(f.rammed){f.mode='bounce';f.timer=FREE.bounce;}else{f.mode='crash';f.timer=FREE.crash;f.crashYuri=false;f.flash=.15;g.emit('boltImpact',{x:f.x,y:f.gy,kind:'crash'});}}}
+ else if(f.mode==='crash'){b.state='recover';f.y=f.gy-34;if(f.timer<=0){
+  if(f.crashYuri){f.crashYuri=false;f.from={x:f.x,y:f.y};f.tx=f.x;f.ty=f.y;f.mode='pulled';f.timer=FREE.pull;f.yuri=true;g.emit('yuriHold',{x:f.x,y:f.gy-40,last:b.hp<=HIT_DAMAGE});}
+  else{f.mode='dizzy';f.yuri=b.hp<=HIT_DAMAGE;f.timer=f.yuri?FREE.dizzyYuri:FREE.dizzy;g.emit('infoshumWeak',{x:f.x,y:f.gy-40});if(f.yuri)g.emit('yuriHold',{x:f.x,y:f.gy-40,last:true});}}}
  else if(f.mode==='dizzy'){b.state='recover';f.y=f.gy-34;if(f.timer<=0){f.yuri=false;hover(f,gap);}}
  b.x=f.x-b.w/2;b.y=f.y-b.h/2;
 }

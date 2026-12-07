@@ -275,8 +275,17 @@ const FS=1.4;
 const FREE_EYES={i0:[54.4,57.5],i1:[60.2,55.8],i2:[58.3,55.2],i3:[62,56.1],i4:[56.8,55.2],r0:[73.1,60.5],r1:[73.4,60.2],r2:[74,58.3],s0:[70.2,49.9],s1:[67.4,56.4],s2:[59.7,51.7],w0:[83.9,51.4],w1:[116.3,51.9],w2:[124,47.6],m0:[135.1,47.8],m1:[136.6,39],c0:[79.1,59.2],c1:[81.9,63],c2:[89.1,51.9],d0:[77.8,71.3],d1:[75.4,68.2],h0:[64.4,57.2],h1:[59.3,53.9]};
 // Keep the original hand-drawn stunned pose: spiral eyes, stars and rubble. Only the severed limb is clipped out.
 const STUN_LOST_LIMB={d0:[[91,59],[99,40],[141,38],[141,61],[127,63],[115,60],[103,61],[98,65]],d1:[[90,59],[98,44],[138,41],[138,66],[124,67],[114,62],[102,62],[96,65]]};
-export function drawInfoshumStun(c,a,name,x,y,w,h,{flip=false,damaged=false}={}){
- const p=AT.free2[name],cut=STUN_LOST_LIMB[name],img=a.infoshumFree2;if(!p||!cut||!img)return false;
+// Match the same upper-right limb in each original slam/impact drawing. Preserve the moving body, eyes and debris.
+const ACTION_LOST_LIMB={
+ s0:[[83,44],[86,30],[92,18],[133,18],[133,47],[114,47],[108,34],[100,34],[96,47]],
+ s1:[[78,49],[83,35],[96,20],[127,20],[127,51],[117,51],[111,39],[102,39],[92,53]],
+ s2:[[74,39],[80,25],[90,16],[115,16],[115,48],[103,48],[98,35],[90,35],[83,45]],
+ c0:[[87,48],[91,34],[96,25],[117,22],[117,48],[108,54],[99,55],[93,54]],
+ c1:[[96,56],[102,44],[115,34],[130,35],[137,44],[139,56],[130,57],[124,47],[116,48],[106,61]],
+ c2:[[93,44],[100,32],[94,18],[128,18],[128,44],[114,50],[103,51]]
+};
+export function drawInfoshumAction(c,a,name,x,y,w,h,{flip=false,damaged=false}={}){
+ const p=AT.free2[name],cut=STUN_LOST_LIMB[name]||ACTION_LOST_LIMB[name],img=a.infoshumFree2;if(!p||!cut||!img)return false;
  c.save();
  if(damaged){
   const kx=w/p.r[2],ky=h/p.r[3];c.beginPath();c.rect(x-12,y-12,w+24,h+24);
@@ -284,11 +293,15 @@ export function drawInfoshumStun(c,a,name,x,y,w,h,{flip=false,damaged=false}={})
  }
  piece(c,img,p,x,y,w,h,{flip});c.restore();return true;
 }
+export function drawInfoshumStun(c,a,name,x,y,w,h,options={}){
+ if(!STUN_LOST_LIMB[name])return false;
+ return drawInfoshumAction(c,a,name,x,y,w,h,options);
+}
 function free2(c,a,name,cx,cy,{flip=false,ay=.5,damaged=false,time=0,woundedFrame=null,muzzle=null}={}){
  if(damaged&&woundedFrame!==null&&drawWoundedAttack(c,a,woundedFrame,muzzle?muzzle.x:cx,muzzle?muzzle.y:cy,{flip,anchor:muzzle?'muzzle':'eyes'}))return;
  const p=AT.free2[name],img=a.infoshumFree2;if(!p||!img)return;
  const [cw,ch]=p.cell,[ox,oy]=p.o,k=FS,x0=cx-cw*k/2,y0=cy-ch*k*ay,w=p.r[2]*k,h=p.r[3]*k,px=flip?x0+(cw-ox)*k-w:x0+ox*k;
- if(STUN_LOST_LIMB[name]){drawInfoshumStun(c,a,name,px,y0+oy*k,w,h,{flip,damaged});return;}
+ if(STUN_LOST_LIMB[name]||ACTION_LOST_LIMB[name]){drawInfoshumAction(c,a,name,px,y0+oy*k,w,h,{flip,damaged});return;}
  if(damaged&&a.infoshumFree&&FREE_EYES[name]){
   // The original t2 drawing is missing the upper-right tentacle torn off by the first paw hit.
   // Keep that silhouette in every following action, including the ghost copies. Animate it around its eyes.

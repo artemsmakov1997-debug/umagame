@@ -100,11 +100,22 @@ test('«Двойники»: he splits into three; the copies dive one after anot
  const px=g.player.x+g.player.w/2;assert.ok(f.ghosts.every(gh=>gh.y0<120),'they hang high');assert.ok(f.ghosts.some(gh=>gh.x0<px)&&f.ghosts.some(gh=>gh.x0>px),'one on each side');
  assert.ok(until(g,()=>f.mode==='ghostDash',120));const order=[];for(let i=0;i<60*4&&f.mode==='ghostDash';i++){tick(g,1);const who=f.phase==='dive'?f.seq:null;if(who!==null&&order.at(-1)!==who)order.push(who);
   if(f.phase==='dive'&&f.seq<2)assert.equal(f.ghosts.filter(gh=>gh.state==='dive').length,1,'one copy at a time');}
- assert.deepEqual(order,[0,1,2],'copy, copy, then him');assert.equal(f.mode,'pulled');assert.equal(f.yuri,true);assert.ok(until(g,()=>f.mode==='dizzy',60));
+ assert.deepEqual(order,[0,1,2],'copy, copy, then him');assert.equal(f.mode,'crash');assert.equal(f.yuri,false);assert.ok(until(g,()=>f.mode==='pulled',30));assert.equal(f.yuri,true);assert.ok(until(g,()=>f.mode==='dizzy',60));
  assert.deepEqual(infoshumTargets(g).map(t=>t.id),['core']);assert.ok(swing(g,freeCoreBox(f)));assert.equal(b.hp,2);assert.equal(f.hits,1);assert.equal(f.mode,'hit');assert.equal(swing(g,freeCoreBox(f)),false,'only while held');
  // A cat that stands still is hit; one dashing through every dive is not.
  const h=free(false),e=freeAttack(h,2);place(h,'8:2',200);h.player.inv=0;const hp=h.health;assert.ok(until(h,()=>e.mode==='pulled',400));assert.ok(h.health<hp);
  const q=free(false),d=freeAttack(q,2);place(q,'8:2',200);assert.ok(until(q,()=>d.mode==='ghostDash',120));const h2=q.health;for(let i=0;i<60*4&&d.mode==='ghostDash';i++){q.player.dash=.3;q.player.inv=0;q.step(1/60,{});}assert.equal(q.health,h2);
+});
+test('both ghost dives play the entire impact before Yuri holds the same landing point; pause freezes impact and only dizzy exposes the core',()=>{
+ for(const hits of [0,1]){
+  const g=free(),f=freeAttack(g,2);g.events=[];f.hits=hits;g.boss.hp=4-hits*2;place(g,'8:2',200);
+  assert.ok(until(g,()=>f.mode==='crash',400));const landing={x:f.x,y:f.y};assert.equal(f.timer,FREE.crash);assert.equal(f.yuri,false);assert.equal(infoshumTargets(g).length,0);assert.equal(swing(g,freeCoreBox(f)),false);
+  g.mode='paused';const frozen=JSON.stringify(f);tick(g,60);assert.equal(JSON.stringify(f),frozen);g.mode='playing';
+  let elapsed=0;while(f.mode==='crash'&&elapsed<60){tick(g,1);elapsed++;assert.equal(f.x,landing.x);assert.equal(f.y,landing.y);}
+  assert.ok(elapsed>=Math.floor(FREE.crash*60));assert.equal(f.mode,'pulled');assert.equal(f.yuri,true);assert.equal(f.timer,FREE.pull);
+  assert.equal(g.events.filter(e=>e.type==='yuriHold').length,1);assert.equal(swing(g,freeCoreBox(f)),false);
+  assert.ok(until(g,()=>f.mode==='dizzy',30));assert.equal(f.x,landing.x);assert.equal(f.y,landing.y);assert.equal(f.timer,FREE.dizzyYuri);assert.deepEqual(infoshumTargets(g).map(t=>t.id),['core']);
+ }
 });
 test('a shard swatted with the paw flies back gold and bursts on Infoshum, clearing some static',()=>{
  const g=free(false),f=freeAttack(g,1),n=g.boss.network;place(g,'8:2',120);g.player.inv=99;assert.ok(until(g,()=>f.shards.length>0,120));const s=f.shards[0];
@@ -112,7 +123,7 @@ test('a shard swatted with the paw flies back gold and bursts on Infoshum, clear
  assert.equal(s.back,true,'swatted');assert.equal(Math.sign(s.vx),Math.sign(f.x-s.x));n.noiseTime=10;const before=n.noiseTime;assert.ok(until(g,()=>!f.shards.includes(s),200));assert.ok(n.noiseTime<before||s.life<=0);
 });
 test('for the last blow Yuri holds him longer; the paw ends the fight in the finale',()=>{
- const g=free(),b=g.boss,f=b.network.free;b.hp=2;const e=freeAttack(g,2);place(g,'8:2',200);assert.ok(until(g,()=>e.mode==='dizzy',300));
+ const g=free(),b=g.boss,f=b.network.free;b.hp=2;const e=freeAttack(g,2);place(g,'8:2',200);assert.ok(until(g,()=>e.mode==='dizzy',360));
  assert.equal(e.yuri,true);assert.ok(e.timer>FREE.dizzy);assert.ok(g.events.some(v=>v.type==='yuriHold'&&v.last));
  assert.ok(swing(g,freeCoreBox(f)));assert.equal(g.mode,'bossDefeat');g.storyEnabled=true;g.skipBossDefeat();assert.equal(g.mode,'ending');
 });
