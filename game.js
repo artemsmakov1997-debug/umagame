@@ -43,7 +43,7 @@ async function boot(){
  const ui=new ScreenManager(assets,begin,()=>{if(game.mode==='playing')game.mode='paused';clearInput();},quit,()=>settingsUI.open(()=>ui.menuItems[ui.menuIndex].focus({preventScroll:true})));
  const dialogueUI=new DialogueUI(game,assets,clearInput);
  const endingUI=new EndingUI(game,assets,clearInput);
- const conclusionUI=new ConclusionUI(game,clearInput);
+ const conclusionUI=new ConclusionUI(game,clearInput,assets);
  $('cinematic-skip').addEventListener('click',()=>{clearInput();game.skipBossDefeat();});
  const settingsUI=new SettingsUI(game,audio,clearInput);buildControls();
  const pauseMenu=new PauseMenu(game,ui,{clearInput,restart:begin,exit:quit,openSettings:back=>settingsUI.open(back),selectLevel:room=>{game.selectLocation(room);clearEffects();clearInput();accumulator=0;$('overlay').hidden=true;ui.show('game');dialogueUI.update(true);},onResume:mode=>{dialogueUI.update(true);endingUI.update(true);conclusionUI.update(true);if(mode==='won'||mode==='lost')showResult(mode);else if(mode!=='dialogue')$('game').focus({preventScroll:true});}});

@@ -12,10 +12,10 @@ test('monster origins remain a mystery until the full chain is shown in the epil
   const words=scenes[id].pages.join(' ');
   assert.ok(!/создаёте меня каждый день|Всё начинается с нас|запустил цепную реакцию/i.test(words));
  }
- assert.equal(endingSlides.length,11);
+ assert.equal(endingSlides.length,10);
  assert.match(endingSlides[1].text,/исчезают/);
- assert.match(endingSlides[7].text,/честный журналист/);
- assert.match(endingSlides.at(-1).text,/обнимает/);
+ assert.match(endingSlides[5].text,/честный журналист/);
+ assert.match(endingSlides.find(s=>s.art==='ending:3').text,/обнимает/);
 
 });
 

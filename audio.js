@@ -1,12 +1,13 @@
 import {musicScores,sceneMusic,musicIntensity} from './music-scores.js?v=0.21.6';
 import {rooms} from './level.js?v=0.21.6';
+import {endingSlides} from './finale.js?v=0.21.6';
 // Original chiptune score and procedural Foley. No downloads or external audio.
 function volume(key){try{const n=Number(globalThis.localStorage?.getItem('uma-volume-'+key)??'0.8');return Number.isFinite(n)?Math.max(0,Math.min(1,n)):.8;}catch{return .8;}}
 const midi=n=>440*Math.pow(2,(n-69)/12);
 function preference(){try{return globalThis.localStorage?.getItem('uma-sound')!=='off';}catch{return true;}}
 export class GameAudio{
  constructor({context=null,enabled=preference(),onChange=()=>{}}={}){
-  this.musicVolume=volume('music');this.effectsVolume=volume('effects');this.enabled=enabled;this.onChange=onChange;this.context=null;this.voices=new Set();this.theme='menu';this.duck=false;this.hidden=false;this.paused=false;this.step=0;this.next=0;this.interval=null;this.effectTimes=new Map();
+  this.musicVolume=volume('music');this.effectsVolume=volume('effects');this.enabled=enabled;this.onChange=onChange;this.context=null;this.voices=new Set();this.theme='menu';this.epilogueCue=null;this.duck=false;this.hidden=false;this.paused=false;this.step=0;this.next=0;this.interval=null;this.effectTimes=new Map();
   if(context)this.connect(context);
  }
  connect(context){
@@ -32,17 +33,19 @@ export class GameAudio{
   if(this.master)this.master.gain.setTargetAtTime(enabled?.55:0,this.context.currentTime,.015);
   this.next=0;this.onChange(this.enabled);
  }
- setVolume(type,value){if(!['music','effects'].includes(type))return;value=Number.isFinite(value)?Math.max(0,Math.min(1,value)):.8;this[type+'Volume']=value;try{globalThis.localStorage?.setItem('uma-volume-'+type,String(value));}catch{}if(this.context){const level=type==='music'?(this.paused||this.hidden?0:this.duck?.12:.42):.66;this[type].gain.setTargetAtTime(level*value,this.context.currentTime,.02);}this.onChange(this.enabled);}
+ setVolume(type,value){if(!['music','effects'].includes(type))return;value=Number.isFinite(value)?Math.max(0,Math.min(1,value)):.8;this[type+'Volume']=value;try{globalThis.localStorage?.setItem('uma-volume-'+type,String(value));}catch{}if(this.context){const level=type==='music'?(this.paused||this.hidden||this.epilogueCue==='silence'?0:this.duck?.12:.42):.66;this[type].gain.setTargetAtTime(level*value,this.context.currentTime,.02);}this.onChange(this.enabled);}
  stop(group=null){
   for(const voice of this.voices)if(!group||voice.group===group){try{voice.source.stop();}catch{}this.voices.delete(voice);}
  }
  setHidden(hidden){this.hidden=!!hidden;if(hidden){this.stop();this.next=0;}}
  setScene(view,game){
   const pause=view==='exit'||view==='game'&&['paused','lost','respawning','exited','loading'].includes(game.mode);
+  const mode=game.mode==='paused'?game.pausedFrom:game.mode,cue=view==='game'&&mode==='ending'?endingSlides[game.ending?.index]?.sound||null:null;
+  if(cue!==this.epilogueCue){this.stop();this.step=0;this.next=0;this.epilogueCue=cue;}
   const theme=sceneMusic(view,game,rooms);this.intensity=musicIntensity(theme,game);
   this.duck=view==='game'&&['dialogue','waking','conclusion'].includes(game.mode);
   if(theme!==this.theme||pause!==this.paused){this.stop(pause?null:'music');this.step=0;this.next=0;this.theme=theme;this.paused=pause;}
-  if(this.music)this.music.gain.setTargetAtTime(pause||this.hidden?0:this.duck?.12*this.musicVolume:.42*this.musicVolume,this.context.currentTime,.08);
+  if(this.music)this.music.gain.setTargetAtTime(pause||this.hidden||cue==='silence'?0:this.duck?.12*this.musicVolume:.42*this.musicVolume,this.context.currentTime,.08);
  }
  voice({frequency=220,to=frequency,duration=.15,gain=.06,wave='square',start,pan=0,group='effects',noise=false,filter=1800,attack=.007,vibrato=0}){
   const ctx=this.context;if(!ctx)return;const at=start??ctx.currentTime+.006,source=noise?ctx.createBufferSource():ctx.createOscillator(),volume=ctx.createGain();
@@ -56,6 +59,7 @@ export class GameAudio{
  }
  // One 8th-note step of the current theme (see music-scores.js for the notation).
  scheduleStep(index,start){
+  if(this.epilogueCue){this.scheduleEpilogue(index,start);return;}
   const sc=musicScores[this.theme];if(!sc)return;const step=index%sc.steps,bar=step>>3,pos=step&7,beat=60/sc.bpm/2,boss=['spreader','agitator','manipulator','infoshum'].includes(this.theme);
   const level=this.intensity||0,up=sc.epic&&level>=2?2:0,at=start+(pos&1?beat*(sc.swing||0):0),chord=sc.chordNotes[bar].map(n=>n+up),f=n=>midi(n+up);
   const v=o=>this.voice({group:'music',start:at,...o});
@@ -83,6 +87,16 @@ export class GameAudio{
   if(sc.epic&&step===0&&level>=1)v({duration:.6,gain:.03,noise:true,filter:4200,pan:0});
   if(sc.wind&&step%32===0)v({duration:beat*12,gain:.012,noise:true,filter:900,attack:beat*4,pan:-.4});
  }
+ // Sparse signal pulses replace the tender melody only during the threatening flashback.
+ scheduleEpilogue(index,start){
+  const cue=this.epilogueCue;if(cue==='silence')return;
+  const step=index%16,beat=60/musicScores.ending.bpm/2,level={seed:0,copies:1,pressure:2,muted:1,control:3,waiting:0}[cue]||0,v=o=>this.voice({group:'music',start,...o});
+  if(step===0)v({frequency:cue==='waiting'?49:55,to:50,duration:beat*12,gain:.006+level*.002,wave:'sine',attack:.35});
+  if(cue==='seed'&&step===0)v({frequency:660,to:620,duration:.14,gain:.018,wave:'triangle'});
+  if(['copies','pressure','control'].includes(cue)&&step%(level>=2?2:4)===0)v({frequency:[660,880,660,990][step%4],to:520,duration:.09,gain:.013+level*.003,wave:'triangle',pan:step%4<2?-.25:.25});
+  if(level>=2&&step%4===2)v({noise:true,duration:.15,gain:.009,filter:cue==='control'?1100:1900,pan:-.15});
+  if(cue==='muted'&&step===0)v({noise:true,duration:beat*5,gain:.01,filter:500,attack:.3});
+ }
  tick(){
   const ctx=this.context;if(!ctx||ctx.state!=='running'||!this.enabled||this.hidden||this.paused){this.next=0;return;}
   if(!this.next||this.next<ctx.currentTime-.1)this.next=ctx.currentTime+.035;
@@ -90,6 +104,8 @@ export class GameAudio{
  }
  play(event,game){
   if(!this.enabled||this.hidden||!this.context||!this.offline&&this.context.state!=='running')return;
+  // Events run before the frame's setScene: switch first so its cleanup does not cut off the notification.
+  if(event.type==='endingSlide'&&game?.mode==='ending')this.setScene('game',game);
   const enemyType=event.enemyType,type={tutorialMonitor:'dishBreak',tutorialBarrier:'dash',sensationWarning:'alarm',flashWarning:'cutWarning',cameraFlash:'platformCut',spotAim:'cutWarning',spotBurn:'platformCut',boomWarning:'cutWarning',boomSweep:'dash',roofBounce:'jump',gustWarning:'dash',roofFall:'hurt',holoWarning:'cutWarning',holoVanish:'platformCut',takeWarning:'cutWarning',takeSwap:'platformCut',botPrint:'copyScan',botSpawn:'copySpawn',botFreeze:'staticWarning',envelopeIn:'teleportIn',envelopeOut:'teleportOut',deadLink:'blocked',riftFlip:'echoTeleport',sourceFound:'lifePickup',clickbaitSpit:'hurt',lettersCrumble:'platformCrumble',placardRise:'copySpawn'}[event.type]||event.type,now=this.context.currentTime,last=this.effectTimes.get(type)??-10;
   if(now-last<.045)return;this.effectTimes.set(type,now);
   const dx=Number.isFinite(event.x)&&game?event.x-game.player.x:0,pan=Math.max(-.7,Math.min(.7,dx/450)),level=Math.abs(dx)>650?.18:Math.abs(dx)>350?.55:1;
@@ -109,6 +125,7 @@ export class GameAudio{
   }
   if(type==='catMeow'){tone(620,900,.13,.04,'triangle');tone(900,590,.18,.035,'sine',.1);}
   else if(type==='bossDefeatStart'){noise(.35,.06,event.boss==='agitator'?800:3500);tone(180,50,.5,.055,'triangle');}
+  else if(type==='endingSlide'&&endingSlides[event.index]?.sound==='waiting'){tone(660,660,.11,.025,'sine');tone(990,990,.13,.02,'sine',.13);}
   else if(type==='brandReveal'){for(const [i,n]of [60,67,72].entries())tone(midi(n),midi(n),.6,.028,'triangle',i*.09);}
   else if(type==='echoTeleport'){tone(880,140,.35,.06,'triangle');tone(660,100,.38,.035,'sine');}
   else if(type==='echoArrive')tone(160,660,.2,.06,'triangle');
